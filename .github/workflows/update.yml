@@ -54,6 +54,8 @@ jobs:
         run: |
           useradd --create-home builder
           chown -R builder:builder "$GITHUB_WORKSPACE"
+          install -o builder -g builder -m 644 \
+            "$GITHUB_WORKSPACE/.github/gitconfig" /home/builder/.gitconfig
 
       - name: Detect and update
         env:
@@ -76,9 +78,7 @@ jobs:
             exit 0
           fi
           message=$(runuser -u builder -- python .github/scripts/aur.py commit-message)
-          git_ -c user.name='github-actions[bot]' \
-            -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
-            commit -m "$message"
+          git_ commit -m "$message"
           export GIT_CONFIG_COUNT=1
           export GIT_CONFIG_KEY_0=http.https://github.com/.extraheader
           auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
@@ -116,13 +116,13 @@ jobs:
       - name: Prepare packages without credentials
         run: |
           useradd --create-home builder
+          install -o builder -g builder -m 644 \
+            "$GITHUB_WORKSPACE/.github/gitconfig" /home/builder/.gitconfig
           mkdir -p "$RUNNER_TEMP/aur-packages"
           chown -R builder:builder "$GITHUB_WORKSPACE" "$RUNNER_TEMP/aur-packages"
           runuser -u builder -- python .github/scripts/aur.py prepare "$RUNNER_TEMP/aur-packages"
 
       - name: Publish prepared files
         env:
-          AUR_USERNAME: ${{ secrets.AUR_USERNAME }}
-          AUR_EMAIL: ${{ secrets.AUR_EMAIL }}
           AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
         run: runuser -u builder -- python .github/scripts/aur.py publish "$RUNNER_TEMP/aur-packages"

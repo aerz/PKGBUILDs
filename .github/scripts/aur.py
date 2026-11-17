@@ -174,13 +174,13 @@ def publish(staging: Path) -> None:
     The prepare step in this job runs package code before the AUR secrets
     are injected. Merged package code is trusted; this is not a sandbox.
     """
-    identity = {key: os.environ.pop(key) for key in ("AUR_USERNAME", "AUR_EMAIL", "AUR_SSH_PRIVATE_KEY")}
-    if not all(value.strip() for value in identity.values()):
-        raise ValueError("AUR credentials must not be empty")
+    ssh_key = os.environ.pop("AUR_SSH_PRIVATE_KEY", "")
+    if not ssh_key.strip():
+        raise ValueError("AUR_SSH_PRIVATE_KEY must not be empty")
     env = dict(os.environ)
     with tempfile.TemporaryDirectory(prefix="aur-publish-") as temp:
         key = Path(temp) / "key"
-        key.write_text(identity["AUR_SSH_PRIVATE_KEY"].rstrip("\n") + "\n")
+        key.write_text(ssh_key.rstrip("\n") + "\n")
         key.chmod(0o600)
         env["GIT_SSH_COMMAND"] = shlex.join([
             "ssh", "-F", "/dev/null", "-i", str(key), "-o", "BatchMode=yes",
@@ -213,9 +213,7 @@ def publish(staging: Path) -> None:
                 continue
             if diff.returncode != 1:
                 diff.check_returncode()
-            run(["git", "-c", f"user.name={identity['AUR_USERNAME']}",
-                 "-c", f"user.email={identity['AUR_EMAIL']}", "commit", "-m",
-                 f"Update to v{values['pkgver']}"], repo)
+            run(["git", "commit", "-m", f"Update to v{values['pkgver']}"], repo)
             run(["git", "push", "origin", "HEAD:master"], repo, env=env)
 
 
